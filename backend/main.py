@@ -5,11 +5,15 @@
 # Correct status codes. 409 conflict/unique, 404 not-found/ownership, 400 bad input, 422 schema validation.
 # Rollback discipline (already covered): global handler relies on get_db's async with to roll back; explicit try/except must call rollback() itself.
 
+import asyncio
+import os
 from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.middleware.cors import CORSMiddleware
 
@@ -37,6 +41,10 @@ async def lifespan(_app : FastAPI):
 
 app = FastAPI(title="Finance Tracker API", lifespan=lifespan)
 
+# Assignment 4 injects a delay through a root-level file. Keep this on the
+# application home route so the Blackbox HTTP probe measures the same page.
+response_delay = max(0.0, float(os.getenv("RESPONSE_DELAY", "0")))
+
 app.add_middleware(
     SessionMiddleware, 
     secret_key = settings.session_secret,
@@ -62,9 +70,12 @@ profile_prefixed_routes.include_router(router=tags_router, prefix="/tags")
 profile_prefixed_routes.include_router(router=transactions_router, prefix="/transactions")
 
 app.include_router(profile_prefixed_routes)
+app.mount("/assets", StaticFiles(directory="static/assets"), name="assets")
 @app.get("/")
 async def home():
-    return "<h1>Finance Trackker</h1>"
+    if response_delay:
+        await asyncio.sleep(response_delay)
+    return FileResponse("static/index.html")
 
 @app.get("/health")
 async def health() -> dict[str, str]:
