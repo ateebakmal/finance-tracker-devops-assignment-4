@@ -20,40 +20,23 @@ pipeline {
     }
     stage('Build and push') {
       steps {
-        withCredentials([usernamePassword(credentialsId: 'dockerhub-a4', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_TOKEN')]) {
-          sh '''
-            set +x
-            printf '%s' "$DOCKER_TOKEN" | docker login --username "$DOCKER_USER" --password-stdin
-            docker build -f Dockerfile.assignment --build-arg RESPONSE_DELAY="$(tr -d '[:space:]' < RESPONSE_DELAY)" -t "$IMAGE:$BUILD_NUMBER" .
-            docker push "$IMAGE:$BUILD_NUMBER"
-            docker logout
-          '''
-        }
+        sh '''
+          set -eu
+          docker build -f Dockerfile.assignment --build-arg RESPONSE_DELAY="$(tr -d '[:space:]' < RESPONSE_DELAY)" -t "$IMAGE:$BUILD_NUMBER" .
+          docker push "$IMAGE:$BUILD_NUMBER"
+        '''
       }
     }
     stage('Roll out to K3s') {
       steps {
-        withCredentials([
-          string(credentialsId: 'finance-db-password', variable: 'DB_PASSWORD'),
-          string(credentialsId: 'finance-session-secret', variable: 'SESSION_SECRET'),
-          string(credentialsId: 'finance-jwt-secret', variable: 'JWT_SECRET')
-        ]) {
-          sh '''
-            set +x
-            umask 077
-            secret_file="$(mktemp)"
-            trap 'rm -f "$secret_file"' EXIT
-            printf 'POSTGRES_USER=finance\\nPOSTGRES_PASSWORD=%s\\nPOSTGRES_DB=finance_tracker\\n' "$DB_PASSWORD" > "$secret_file"
-            kubectl create secret generic finance-db-secrets --from-env-file="$secret_file" --dry-run=client -o yaml | kubectl apply -f -
-            printf 'DATABASE_URL=postgresql+asyncpg://finance:%s@finance-db:5432/finance_tracker\\nSESSION_SECRET=%s\\nJWT_SECRET=%s\\n' "$DB_PASSWORD" "$SESSION_SECRET" "$JWT_SECRET" > "$secret_file"
-            kubectl create secret generic finance-web-secrets --from-env-file="$secret_file" --dry-run=client -o yaml | kubectl apply -f -
-            kubectl apply -f k8s/database.yaml
-            kubectl apply -f k8s/web.yaml
-            kubectl set image deployment/finance-web web="$IMAGE:$BUILD_NUMBER"
-            kubectl rollout status deployment/finance-web --timeout=5m
-            curl --fail --retry 12 --retry-delay 5 http://127.0.0.1:30080/health
-          '''
-        }
+        sh '''
+          set -eu
+          kubectl apply -f k8s/database.yaml
+          kubectl apply -f k8s/web.yaml
+          kubectl set image deployment/finance-web web="$IMAGE:$BUILD_NUMBER"
+          kubectl rollout status deployment/finance-web --timeout=5m
+          curl --fail --retry 12 --retry-delay 5 http://127.0.0.1:30080/health
+        '''
       }
     }
   }
