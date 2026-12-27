@@ -23,7 +23,7 @@ The master type provides the assignment's required 2 vCPUs and 8 GiB memory. The
 
 ## Deployment status
 
-The cluster has two Ready nodes. PostgreSQL and the web pods are Running; the migration job completed. Prometheus scrapes both Node Exporters and the HTTP and TCP Blackbox probes. The required alerts are loaded as `NodeDown`, `HighCPUUsage`, `DatabaseDown`, and `HighPageResponseTime`. Grafana provisions its Prometheus datasource and six-panel dashboard from the repository. Jenkins is active with the `finance-tracker-assignment-4` pipeline job and repository push webhook; final build 9 succeeded. The two-second delay test was measured and alerted, then `RESPONSE_DELAY` was restored to `0`. The instructor's GitHub account `malik-qasim` has a pending read-access invitation.
+The cluster has two Ready nodes. PostgreSQL and the web pods are Running; the migration job completed. Prometheus scrapes both Node Exporters and the HTTP and TCP Blackbox probes. The required alerts are loaded as `NodeDown`, `HighCPUUsage`, `DatabaseDown`, and `HighPageResponseTime`. Grafana provisions its Prometheus datasource and six-panel dashboard from the repository. Jenkins is active with the `finance-tracker-assignment-4` pipeline job and repository push webhook; final build 9 succeeded. The two-second delay test was measured and alerted, then `RESPONSE_DELAY` was restored to `0`. The instructor's GitHub account `malik-qasim` has a pending write-access invitation.
 
 ## Screenshots and runtime evidence
 
