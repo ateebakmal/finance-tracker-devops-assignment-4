@@ -1,0 +1,40 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: finance-db-migrate
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: ateebakmal/finance-tracker-a4:latest
+          imagePullPolicy: Always
+          command: ["alembic", "upgrade", "head"]
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: finance-web-secrets
+                  key: DATABASE_URL
+            - name: SESSION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: finance-web-secrets
+                  key: SESSION_SECRET
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: finance-web-secrets
+                  key: JWT_SECRET
+            - name: FRONTEND_URL
+              value: http://localhost:30080
+            - name: REFRESH_TOKEN_EXPIRE_DAYS
+              value: "30"
+            - name: ACCESS_TOKEN_EXPIRE_MINUTES
+              value: "30"
+            - name: AUTH_GOOGLE_ENABLED
+              value: "false"
+            - name: AUTH_PASSWORD_ENABLED
+              value: "true"

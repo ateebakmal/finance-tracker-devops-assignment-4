@@ -32,6 +32,10 @@ pipeline {
         sh '''
           set -eu
           kubectl apply -f k8s/database.yaml
+          kubectl rollout status deployment/finance-db --timeout=5m
+          kubectl delete job finance-db-migrate --ignore-not-found
+          kubectl apply -f k8s/migration-job.yaml
+          kubectl wait --for=condition=complete job/finance-db-migrate --timeout=5m
           kubectl apply -f k8s/web.yaml
           kubectl set image deployment/finance-web web="$IMAGE:$BUILD_NUMBER"
           kubectl rollout status deployment/finance-web --timeout=5m
