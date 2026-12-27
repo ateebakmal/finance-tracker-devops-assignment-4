@@ -47,8 +47,6 @@ spec:
               value: "false"
             - name: AUTH_PASSWORD_ENABLED
               value: "true"
-            - name: RESPONSE_DELAY
-              value: "0"
           resources:
             requests:
               cpu: 200m
