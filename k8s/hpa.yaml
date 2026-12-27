@@ -9,6 +9,9 @@ spec:
     name: finance-web
   minReplicas: 2
   maxReplicas: 6
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 60
   metrics:
     - type: Resource
       resource:
