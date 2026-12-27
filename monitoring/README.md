@@ -20,7 +20,7 @@ The host network exposes port 9100. Restrict inbound access to the two-node secu
 2. Copy `.env.example` to `.env` and set a unique Grafana admin password.
 3. Replace `MASTER_PRIVATE_IP` and `WORKER_PRIVATE_IP` in `prometheus.yml`.
 4. Start the stack with `docker compose --env-file .env up -d`.
-5. Add Prometheus in Grafana at `http://prometheus:9090`, then import `FA23-BDS-004-Cluster-Monitoring.json`.
+5. Grafana loads the Prometheus data source and `FA23-BDS-004 Cluster Monitoring` dashboard from the provisioning files under `grafana/provisioning/` at startup. Confirm the dashboard appears under **Dashboards**.
 
 Prometheus is available on port 9090, Grafana on 3000, Alertmanager on 9093. Keep all three ports open in the master security group for evaluation; 9093 is useful for setup checks.
 
@@ -36,3 +36,11 @@ Prometheus is available on port 9090, Grafana on 3000, Alertmanager on 9093. Kee
 | Page response time | `probe_duration_seconds{job="blackbox-web"}` |
 
 For the HPA evidence, run `kubectl apply -f k8s/load-generator.yaml`, capture `kubectl get hpa` and `kubectl get pods -o wide` after replicas rise, then stop the generator with `kubectl delete pod finance-load-generator` and capture the scale-down.
+
+## Jenkins pipeline
+
+Create a Pipeline job that uses this repository's `main` branch and set **Script Path** to `Jenkinsfile.a4`. Configure the GitHub webhook to POST to `http://<MASTER_PUBLIC_IP>:8080/github-webhook/`. The Jenkins host needs Docker access, an authenticated Docker Hub CLI session for the `jenkins` user, and `/etc/rancher/k3s/k3s.yaml` readable by the Jenkins service account. A push validates `RESPONSE_DELAY` (0 to 5 seconds), builds and pushes a numbered image, runs the database migration job, and rolls out the web deployment. Keep `RESPONSE_DELAY` at `0` for submission.
+
+## Alert email
+
+`alertmanager.yml` sends firing and resolved alerts through Gmail SMTP using the password file mounted by Compose. Keep the App Password in the ignored `smtp_password` file only. During testing, set the receiver to your own address; before submission set it to `qasimalik@gmail.com`.
