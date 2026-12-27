@@ -40,7 +40,7 @@ pipeline {
           kubectl apply -f k8s/hpa.yaml
           kubectl set image deployment/finance-web web="$IMAGE:$BUILD_NUMBER"
           kubectl rollout status deployment/finance-web --timeout=5m
-          curl --fail --retry 12 --retry-delay 5 http://172.31.14.221:30080/health
+          curl --fail --retry 12 --retry-delay 5 http://172.31.35.214:30080/health
         '''
       }
     }
