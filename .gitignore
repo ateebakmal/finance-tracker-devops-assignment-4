@@ -64,3 +64,4 @@ Thumbs.db
 *.sw?
 monitoring/smtp_password
 monitoring/.env
+monitoring/.viewer-user.json
