@@ -13,13 +13,13 @@ services:
 
   alertmanager:
     image: prom/alertmanager:v0.28.1
-    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--config.expand-env"]
-    environment:
-      SMTP_PASSWORD: ${SMTP_PASSWORD:?Set SMTP_PASSWORD in a private .env file}
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml"]
     ports: ["9093:9093"]
     volumes:
       - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - alertmanager-data:/alertmanager
+    secrets:
+      - smtp_password
     restart: unless-stopped
 
   blackbox:
@@ -41,3 +41,7 @@ volumes:
   prometheus-data:
   alertmanager-data:
   grafana-data:
+
+secrets:
+  smtp_password:
+    file: ./smtp_password

@@ -2,7 +2,7 @@ global:
   smtp_smarthost: smtp.gmail.com:587
   smtp_from: ateebakmal009@gmail.com
   smtp_auth_username: ateebakmal009@gmail.com
-  smtp_auth_password: ${SMTP_PASSWORD}
+  smtp_auth_password_file: /run/secrets/smtp_password
   smtp_require_tls: true
 
 route:
