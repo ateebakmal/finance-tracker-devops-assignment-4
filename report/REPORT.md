@@ -1,4 +1,4 @@
-﻿# Assignment 4 Report
+# Assignment 4 Report
 
 **Student:** Ateeb Akmal (`FA23-BDS-004`)  
 **Course:** CSC418 DevOps for Cloud Computing  
@@ -23,11 +23,13 @@ The master type provides the assignment's required 2 vCPUs and 8 GiB memory. The
 
 ## Deployment status
 
-The cluster has two Ready nodes. PostgreSQL and the web pods are Running; the migration job completed. Prometheus scrapes both Node Exporters and the HTTP and TCP Blackbox probes. The required alerts are loaded as `NodeDown`, `HighCPUUsage`, `DatabaseDown`, and `HighPageResponseTime`. Grafana provisions its Prometheus datasource and six-panel dashboard from the repository. Jenkins service is active; the GitHub pipeline and webhook setup are pending Jenkins first-time setup.
+The cluster has two Ready nodes. PostgreSQL and the web pods are Running; the migration job completed. Prometheus scrapes both Node Exporters and the HTTP and TCP Blackbox probes. The required alerts are loaded as `NodeDown`, `HighCPUUsage`, `DatabaseDown`, and `HighPageResponseTime`. Grafana provisions its Prometheus datasource and six-panel dashboard from the repository. Jenkins is active with the `finance-tracker-assignment-4` pipeline job and repository push webhook; final build 9 succeeded. The two-second delay test was measured and alerted, then `RESPONSE_DELAY` was restored to `0`. The instructor's GitHub account `malik-qasim` has a pending read-access invitation.
 
 ## Screenshots and runtime evidence
 
-Add the requested runtime screenshots to `report/screenshots/` and keep these links current before submission:
+Runtime checks were observed live. The HPA reached 6 replicas at 266% CPU against its 60% target, with pods on both nodes, then returned to its 2 replica minimum after the load generator was stopped. The delay test returned HTTP 200 in 2.51 seconds; Prometheus recorded 2.00 seconds and `HighPageResponseTime` entered firing. After the delay was reset, the page returned to normal latency and the alert cleared. Jenkins build 9 completed successfully after the final pipeline health check was corrected.
+
+The required screenshots still need to be captured from the browser and added under `report/screenshots/`:
 
 - HPA scaling and pod placement: `report/screenshots/hpa-scale-up.png`
 - HPA scale down: `report/screenshots/hpa-scale-down.png`
@@ -55,6 +57,8 @@ The Gmail App Password is stored in the ignored `monitoring/smtp_password` file 
 
 The following files are included verbatim from the repository. Secrets remain in the separate ignored password file.
 
+
+
 ### `Dockerfile.assignment`
 
 ```text
@@ -77,7 +81,6 @@ COPY backend/ ./
 COPY --from=frontend-build /src/frontend/dist ./static
 EXPOSE 8000
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
-
 ```
 
 ### `k8s/database.yaml`
@@ -161,7 +164,6 @@ spec:
       port: 5432
       targetPort: 5432
       nodePort: 30432
-
 ```
 
 ### `k8s/web.yaml`
@@ -216,8 +218,6 @@ spec:
               value: "false"
             - name: AUTH_PASSWORD_ENABLED
               value: "true"
-            - name: RESPONSE_DELAY
-              value: "0"
           resources:
             requests:
               cpu: 200m
@@ -251,7 +251,6 @@ spec:
       port: 80
       targetPort: http
       nodePort: 30080
-
 ```
 
 ### `k8s/hpa.yaml`
@@ -268,6 +267,9 @@ spec:
     name: finance-web
   minReplicas: 2
   maxReplicas: 6
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 60
   metrics:
     - type: Resource
       resource:
@@ -275,7 +277,6 @@ spec:
         target:
           type: Utilization
           averageUtilization: 60
-
 ```
 
 ### `k8s/migration-job.yaml`
@@ -321,7 +322,6 @@ spec:
               value: "false"
             - name: AUTH_PASSWORD_ENABLED
               value: "true"
-
 ```
 
 ### `k8s/load-generator.yaml`
@@ -338,8 +338,13 @@ spec:
       image: busybox:1.36
       command: ["/bin/sh", "-c"]
       args:
-        - "while true; do wget -q -O /dev/null http://finance-web/; done"
-
+        - |
+          i=0
+          while [ "$i" -lt 8 ]; do
+            (while true; do wget -q -O /dev/null --header='Content-Type: application/json' --post-data='{"email":"a4-load@example.com","password":"intentionally-invalid"}' http://finance-web/api/auth/login || true; done) &
+            i=$((i + 1))
+          done
+          wait
 ```
 
 ### `monitoring/docker-compose.yml`
@@ -394,7 +399,6 @@ volumes:
 secrets:
   smtp_password:
     file: ./smtp_password
-
 ```
 
 ### `monitoring/prometheus.yml`
@@ -448,7 +452,6 @@ scrape_configs:
         target_label: instance
       - target_label: __address__
         replacement: blackbox:9115
-
 ```
 
 ### `monitoring/alerts.yml`
@@ -488,7 +491,6 @@ groups:
           severity: warning
         annotations:
           summary: "Finance Tracker home page response time exceeded one second"
-
 ```
 
 ### `monitoring/alertmanager.yml`
@@ -513,7 +515,6 @@ receivers:
     email_configs:
       - to: qasimalik@gmail.com
         send_resolved: true
-
 ```
 
 ### `Jenkinsfile.a4`
@@ -521,7 +522,7 @@ receivers:
 ```text
 pipeline {
   agent any
-  options { timestamps(); disableConcurrentBuilds(); timeout(time: 20, unit: 'MINUTES') }
+  options { disableConcurrentBuilds(); timeout(time: 20, unit: 'MINUTES') }
   triggers { githubPush() }
   environment {
     IMAGE = 'ateebakmal/finance-tracker-a4'
@@ -558,14 +559,13 @@ pipeline {
           kubectl apply -f k8s/migration-job.yaml
           kubectl wait --for=condition=complete job/finance-db-migrate --timeout=5m
           kubectl apply -f k8s/web.yaml
+          kubectl apply -f k8s/hpa.yaml
           kubectl set image deployment/finance-web web="$IMAGE:$BUILD_NUMBER"
           kubectl rollout status deployment/finance-web --timeout=5m
-          curl --fail --retry 12 --retry-delay 5 http://127.0.0.1:30080/health
+          curl --fail --retry 12 --retry-delay 5 http://172.31.35.214:30080/health
         '''
       }
     }
   }
 }
-
 ```
-

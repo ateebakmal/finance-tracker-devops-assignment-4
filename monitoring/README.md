@@ -16,7 +16,7 @@ The host network exposes port 9100. Restrict inbound access to the two-node secu
 
 ## Prometheus, Alertmanager, Blackbox, and Grafana on the master
 
-1. Copy this folder to the master and put the Gmail App Password in `smtp_password` (one line). Do not commit that file.
+1. Copy this folder to the master and put the Gmail App Password in `smtp_password` (one line). Do not commit that file. The Alertmanager container runs as UID 65534; make the file readable only by that UID with `sudo chown 65534:65534 smtp_password && sudo chmod 600 smtp_password`.
 2. Copy `.env.example` to `.env` and set a unique Grafana admin password.
 3. Replace `MASTER_PRIVATE_IP` and `WORKER_PRIVATE_IP` in `prometheus.yml`.
 4. Start the stack with `docker compose --env-file .env up -d`.
